@@ -363,6 +363,20 @@ body {
   color: var(--parchment-dim);
 }
 
+#guessPhase .overlay-title {
+  margin-top: 10px;
+}
+
+#guessPhase .overlay-lead {
+  margin: 6px 0 12px;
+}
+
+#receiptPhase:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
 .cta-row {
   display: flex;
   flex-wrap: wrap;

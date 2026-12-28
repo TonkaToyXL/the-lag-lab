@@ -9,6 +9,7 @@
   const STORAGE_KEY = "ttxl_lag_lab_v1";
   const SHOTS_PER_ROUND = 5;
   const TOTAL_ROUNDS = 5;
+  const MAX_FRAME_SAMPLES = 180;
 
   const PROFILES = [
     {
@@ -79,6 +80,7 @@
   let width = 960;
   let height = 410;
   let dpr = 1;
+  let roundEndTimeout = null;
 
   const state = {
     mode: "blind", // "blind" | "bot"
@@ -224,13 +226,8 @@
     dom.roundOverlay.classList.toggle("is-hidden", name !== "guess" && name !== "receipt");
     dom.finalOverlay.classList.toggle("is-hidden", name !== "final");
 
-    if (name === "guess") {
-      dom.guessPhase.style.display = "block";
-      dom.receiptPhase.style.display = "none";
-    } else if (name === "receipt") {
-      dom.guessPhase.style.display = "none";
-      dom.receiptPhase.style.display = "flex";
-    }
+    dom.guessPhase.hidden = name !== "guess";
+    dom.receiptPhase.hidden = name !== "receipt";
   }
 
   function startSession(mode) {
@@ -246,6 +243,8 @@
   }
 
   function beginRound() {
+    clearTimeout(roundEndTimeout);
+    roundEndTimeout = null;
     const profile = state.deck[state.roundIndex];
     const bounds = getRailBounds();
     const startLeft = state.roundIndex % 2 === 0;
@@ -426,7 +425,8 @@
     updateHud();
 
     if (state.currentRound.shots.length >= SHOTS_PER_ROUND) {
-      setTimeout(function () {
+      roundEndTimeout = setTimeout(function () {
+        roundEndTimeout = null;
         if (state.phase === "playing") enterGuessPhase();
       }, 280);
     }
@@ -949,7 +949,9 @@
         const elapsedSec = Math.min(0.14, (now - state.lastPresentedMs) / 1000);
         const presentedDeltaMs = now - state.lastPresentedMs;
         if (presentedDeltaMs > 4 && presentedDeltaMs < 200) {
-          state.currentRound.frameTimesMs.push(Number(presentedDeltaMs.toFixed(1)));
+          const samples = state.currentRound.frameTimesMs;
+          if (samples.length === MAX_FRAME_SAMPLES) samples.shift();
+          samples.push(Number(presentedDeltaMs.toFixed(1)));
         }
         state.lastPresentedMs = now;
         const step = computeOrbStep(state.orbX, state.orbDir, Math.max(0.004, elapsedSec), profile.orbSpeedPxPerSec, bounds);
@@ -980,17 +982,19 @@
   function handleKeyDown(e) {
     if (e.repeat) return;
     if (e.code === "Space" || e.code === "Enter") {
-      const tag = document.activeElement ? document.activeElement.tagName : "";
+      const active = document.activeElement;
+      if (active && (active.isContentEditable ||
+          active.closest("button, a[href], input, select, textarea, summary, [role='button']"))) return;
       if (state.phase === "playing") {
         e.preventDefault();
         fireSnapInput();
-      } else if (state.phase === "title" && tag !== "BUTTON") {
+      } else if (state.phase === "title") {
         e.preventDefault();
         startSession(state.mode);
-      } else if (state.phase === "receipt" && tag !== "BUTTON") {
+      } else if (state.phase === "receipt") {
         e.preventDefault();
         advanceAfterReceipt();
-      } else if (state.phase === "final" && tag !== "BUTTON") {
+      } else if (state.phase === "final") {
         e.preventDefault();
         startSession(state.mode);
       }
@@ -1013,11 +1017,11 @@
           dom.copyReceiptBtn.textContent = "Copied";
         },
         function () {
-          dom.copyReceiptBtn.textContent = "Receipt Logged";
+          dom.copyReceiptBtn.textContent = "Copy Failed";
         }
       );
     } else {
-      dom.copyReceiptBtn.textContent = "Receipt Logged";
+      dom.copyReceiptBtn.textContent = "Copy Failed";
     }
   }
 
@@ -1098,14 +1102,17 @@
     dom.startBotBtn.addEventListener("click", function () {
       startSession("bot");
     });
-    dom.modeBlindBtn.addEventListener("click", function () {
+    dom.modeBlindBtn.addEventListener("click", function (e) {
+      e.currentTarget.blur();
       startSession("blind");
     });
-    dom.modeBotBtn.addEventListener("click", function () {
+    dom.modeBotBtn.addEventListener("click", function (e) {
+      e.currentTarget.blur();
       startSession("bot");
     });
 
-    dom.soundToggle.addEventListener("click", function () {
+    dom.soundToggle.addEventListener("click", function (e) {
+      if (e.detail > 0) e.currentTarget.blur();
       if (!LagLab.audio) return;
       const nowMuted = LagLab.audio.setMuted(!LagLab.audio.isMuted());
       dom.soundToggle.textContent = nowMuted ? "Sound: OFF" : "Sound: ON";

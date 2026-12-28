@@ -1111,7 +1111,8 @@
       startSession("bot");
     });
 
-    dom.soundToggle.addEventListener("click", function () {
+    dom.soundToggle.addEventListener("click", function (e) {
+      if (e.detail > 0) e.currentTarget.blur();
       if (!LagLab.audio) return;
       const nowMuted = LagLab.audio.setMuted(!LagLab.audio.isMuted());
       dom.soundToggle.textContent = nowMuted ? "Sound: OFF" : "Sound: ON";
